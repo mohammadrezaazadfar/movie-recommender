@@ -1,47 +1,134 @@
-# Content-Based Movie Recommender
+# Movie Recommendation System
 
-A simple content-based movie recommender built with **pandas** on the [MovieLens](https://grouplens.org/datasets/movielens/) dataset. It is a learning project: everything is done with plain pandas operations (no scikit-learn), so each step is easy to follow.
+A Python project exploring three movie recommendation approaches and a hybrid model:
 
-## How it works
+- **Content-Based Filtering:** builds a user taste profile from movie genres and release years.
+- **Collaborative Filtering:** identifies users with similar rating patterns using Pearson correlation.
+- **Hybrid Recommendation:** combines normalized content-based and collaborative scores.
+- **Popularity Baseline:** provides a simple benchmark for comparison.
 
-1. **Clean the data:** split the year from the title (`Toy Story (1995)` -> `Toy Story` + `1995`) with regex, and drop movies without a year.
-2. **One-hot encode genres:** every genre becomes a 0/1 column (`str.get_dummies`). Movies with no genre are removed.
-3. **Center the ratings:** subtract a neutral midpoint (5 on a 0-10 scale). Ratings above it count positively, ratings below it negatively, and the further from the midpoint, the stronger the effect.
-4. **Build a taste profile:** multiply the genres of each movie the user rated by its centered rating, then sum per genre.
-5. **Score every movie:** compute the **cosine similarity** between each movie's genre vector and the taste profile.
-6. **Remove seen movies:** movies the user already rated are filtered out, then the top results are shown.
+The notebooks use pandas and NumPy for data processing and scikit-learn for train/test splitting. They are organized as a learning and experimentation project, not as a production recommendation service.
 
-## Run it
+## Repository structure
+
+```text
+Movie-Recommendation-System/
+├── README.md
+├── requirements.txt
+├── .gitignore
+├── data/
+│   └── README.md
+├── notebooks/
+│   ├── 01_Content_Based.ipynb
+│   ├── 02_Collaborative_Filtering.ipynb
+│   └── 03_Hybrid_Recommender.ipynb
+└── artifacts/
+    └── .gitkeep
+```
+
+## Dataset
+
+The notebooks expect two CSV files in the `data/` directory:
+
+### `movies.csv`
+
+Required columns:
+
+| Column | Description |
+|---|---|
+| `movieId` | Unique movie identifier |
+| `title` | Movie title, usually including the release year in parentheses |
+| `genres` | Movie genres separated by `|` |
+
+### `ratings_sample.csv`
+
+Required columns:
+
+| Column | Description |
+|---|---|
+| `userId` | User identifier |
+| `movieId` | Movie identifier matching `movies.csv` |
+| `rating` | User rating on the dataset's rating scale |
+| `timestamp` | Rating timestamp |
+
+The ratings file can be a sample of a MovieLens ratings dataset, provided that it preserves the columns and ID relationships above. The dataset files are not included in this repository. Add them locally under `data/`; do not commit large or restricted dataset files unless you have checked their license and redistribution terms.
+
+## Setup
+
+Python 3.10 or newer is recommended.
+
+Create and activate a virtual environment:
 
 ```bash
-git clone https://github.com/mohammadrezaazadfar/<repo-name>.git
-cd <repo-name>
+python -m venv .venv
+```
+
+On Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+On macOS/Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies:
+
+```bash
 pip install -r requirements.txt
 ```
 
-1. Download `movies.csv` from the MovieLens dataset (for example the `ml-latest-small` or `ml-latest` zip) and put it in the project folder, next to the notebook.
-2. Open and run `content_base_RC.ipynb`:
+Start Jupyter:
 
 ```bash
-jupyter notebook content_base_RC.ipynb
+jupyter notebook
 ```
 
-The dataset is not included in this repository because of the MovieLens license terms.
+Open the notebooks from the `notebooks/` directory. Their relative data paths assume that the notebook's working directory is `notebooks/`.
 
-## Notes and limitations
+## Recommended run order
 
-- **Rating scale:** the example user rates movies from 0 to 10, so the midpoint is 5. The original MovieLens ratings go from 0.5 to 5, where the midpoint would be 2.75. Change `midpoint` if you use another scale.
-- **Run the centering cell once:** it changes the `rating` column in place. Use *Restart & Run All* to run it again.
-- **Only genres are used:** the model ignores popularity, quality, cast, and so on. Movies with many genres in common with the profile rank high, so a user's top-rated movie does not always dominate the results.
-- **Not enough negative signal:** if the user only rates movies they like, no genre becomes negative, so nothing is pushed down.
-- **Tiny example user:** six ratings are enough to show the idea, but not to make reliable recommendations.
+1. **`01_Content_Based.ipynb`**  
+   Cleans the movie metadata, builds a genre profile, scores candidate movies, and saves the example content-based scores to `artifacts/content_recommendations.pkl`.
 
-## Ideas for next steps
+2. **`02_Collaborative_Filtering.ipynb`**  
+   Explores user-user similarity and collaborative ranking. Its optional final integration section loads the artifact created by the first notebook, so run notebook 01 before that section.
 
-- Use the real MovieLens `ratings.csv` and build profiles for many users.
-- Add more features, such as tags or the release year.
-- Evaluate the recommendations (for example by hiding some rated movies and checking if they come back).
+3. **`03_Hybrid_Recommender.ipynb`**  
+   Compares popularity, content-based, collaborative, and hybrid recommendations. It selects the hybrid weight on validation users and evaluates the selected weight on a separate test group.
 
-## Data
+Run each notebook from top to bottom. If you change data or configuration, restart the kernel and run all cells again.
 
-MovieLens, provided by [GroupLens Research](https://grouplens.org/datasets/movielens/).
+## Evaluation
+
+The hybrid notebook reports:
+
+- **Precision@K:** the fraction of the top-K recommendations that are relevant.
+- **Recall@K:** the fraction of relevant held-out movies that appear in the top-K recommendations.
+
+A movie is considered relevant when its held-out rating is greater than or equal to the `LIKED` threshold configured in the notebook. The hybrid weight `alpha` is selected using validation users; final performance is then reported on separate test users.
+
+The evaluation is an offline experiment. Results depend on the dataset sample, user selection, random seed, rating threshold, and model settings. The notebooks should be rerun on the intended dataset before quoting numerical results.
+
+## Important implementation notes
+
+- The hybrid notebook excludes its sampled validation and test users from the reference ratings used by the popularity and collaborative models, preventing their held-out ratings from entering the neighbour pool.
+- The collaborative notebook is an exploratory implementation. Its weighted-rating aggregation is intentionally simpler than more advanced neighborhood methods and can be improved by accounting for user rating baselines and normalizing by the total similarity weight.
+- Content-based recommendations are limited by the available metadata, primarily genres and release years.
+- The notebooks clear saved cell outputs in the repository copy. Run them locally to regenerate tables and charts.
+
+## Future improvements
+
+- Compare user-based and item-based collaborative filtering.
+- Normalize collaborative scores using similarity-weighted deviations from each user's mean rating.
+- Add metadata such as cast, director, tags, and plot descriptions.
+- Evaluate with additional metrics such as MAP@K, NDCG@K, and coverage.
+- Add cross-validation and confidence intervals.
+- Package the recommendation functions into a reusable Python module.
+
+## License and dataset notice
+
+No dataset is bundled with this repository. Check the dataset provider's terms before downloading, using, or redistributing any data. Add a project license only after deciding which license you want to apply to your own code.
