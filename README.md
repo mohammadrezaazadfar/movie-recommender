@@ -17,7 +17,7 @@ Movie-Recommendation-System/
 ├── requirements.txt
 ├── .gitignore
 ├── data/
-│   
+│   └── README.md
 ├── notebooks/
 │   ├── 01_Content_Based.ipynb
 │   ├── 02_Collaborative_Filtering.ipynb
